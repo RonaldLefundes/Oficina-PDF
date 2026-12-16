@@ -18,7 +18,7 @@ const IMG_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'avif', 'jfi
 const LIBS = {
   pdflib: 'lib/pdf-lib.min.js', pdfjs: 'lib/pdf.min.js', mammoth: 'lib/mammoth.browser.min.js',
   xlsx: 'lib/xlsx.full.min.js', jszip: 'lib/jszip.min.js', h2c: 'lib/html2canvas.min.js',
-  pptxgen: 'lib/pptxgen.bundle.js', tesseract: 'lib/tesseract/tesseract.min.js'
+  pptxgen: 'lib/pptxgen.bundle.js', tesseract: 'lib/tesseract/tesseract.min.js', tesspor: 'lib/tesseract/por.traineddata.js'
 };
 const loaded = {};
 function need(...names) {

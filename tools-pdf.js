@@ -743,10 +743,14 @@ register({ group: 'Otimizar', id: 'comprimir', name: 'Comprimir PDF', keys: 'red
 let ocrWorker = null;
 async function getOcr() {
   if (ocrWorker) return ocrWorker;
-  await need('tesseract');
+  await need('tesseract', 'tesspor');
   const abs = p => new URL(p, location.href).href;
+  /* idioma embutido em .js: vira blob e o worker busca em blob:...#/por.traineddata.gz */
+  const bin = atob(window.TESS_POR), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const langUrl = URL.createObjectURL(new Blob([u8])) + '#';
   ocrWorker = await Tesseract.createWorker('por', 1, {
-    workerPath: abs('lib/tesseract/worker.min.js'), corePath: abs('lib/tesseract/'), langPath: abs('lib/tesseract/'),
+    workerPath: abs('lib/tesseract/worker.min.js'), corePath: abs('lib/tesseract/'), langPath: langUrl,
     cacheMethod: 'none', gzip: true, workerBlobURL: false,
     logger: m => { if (m.status === 'recognizing text' && ocrWorker?._onProg) ocrWorker._onProg(m.progress); },
     errorHandler: e => console.error(e)
