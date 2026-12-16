@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oficina PDF</title>
+<meta name="claude:search" content="Ferramenta web para converter arquivos em PDF e editar PDFs no próprio navegador. Converte imagens, Word, Excel, PowerPoint e capturas de Power BI; junta, organiza, divide, comprime, numera, põe marca d'água e transforma PDF em imagens. Layout de painel com lista de ferramentas à esquerda e área de trabalho com zona de soltar arquivos, no estilo de conversores online de PDF.">
+<meta name="description" content="Converta imagens, Word, Excel e PowerPoint para PDF e edite PDFs direto no navegador. Nenhum arquivo é enviado para servidor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <div>
+      <h1>Oficina PDF</h1>
+      <p>Converta para PDF e edite PDFs no navegador. Os arquivos não saem do seu computador.</p>
+    </div>
+    <div class="badge"><b>100% local</b><span>sem upload, sem cadastro</span></div>
+  </div>
+</header>
+
+<div class="wrap app">
+  <nav id="tools" class="tools" aria-label="Ferramentas"></nav>
+  <main id="ws" class="ws" aria-live="polite"></main>
+</div>
+
+<footer class="foot">
+  <div class="wrap">
+    <p>Tudo é processado no seu navegador com bibliotecas de código aberto: pdf-lib, PDF.js, mammoth, SheetJS, JSZip e html2canvas.</p>
+    <p>Word, Excel e PowerPoint são desenhados como imagem em cada página: o visual fica próximo do original, mas fontes e layouts complexos podem mudar um pouco.</p>
+  </div>
+</footer>
+
+<div id="render-host" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+
+<script src="app.js"></script>
+<script src="pptx.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

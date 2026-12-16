@@ -1,0 +1,133 @@
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#e7e4df,#171513);
+  --panel:light-dark(#ffffff,#221f1c);
+  --ink:light-dark(#141210,#eeebe6);
+  --muted:light-dark(#5d5852,#a8a198);
+  --line:light-dark(#cfcac2,#3a3530);
+  --soft:light-dark(#f3f1ed,#2b2723);
+  --acc:light-dark(#c8371e,#ec5a3f);
+  --acc-ink:#ffffff;
+  --top:light-dark(#141210,#0d0c0b);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+
+.top{background:var(--top);color:#f2efea}
+.top-in{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;flex-wrap:wrap;padding-top:28px;padding-bottom:26px}
+.top h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+.top p{margin:8px 0 0;color:#c9c3ba;max-width:60ch}
+.badge{border-left:4px solid var(--acc);padding:4px 0 4px 12px;display:grid}
+.badge b{font-size:18px}
+.badge span{color:#bdb6ac;font-size:14px}
+
+.app{display:grid;grid-template-columns:270px minmax(0,1fr);gap:24px;padding-top:24px;padding-bottom:32px;align-items:start}
+.tools{position:sticky;top:16px;display:grid;gap:18px}
+.tools h2{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--muted)}
+.tools ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.tools a{display:block;padding:9px 12px;border-radius:8px;color:var(--ink);text-decoration:none;font-weight:500;min-height:40px}
+.tools a:hover{background:var(--soft)}
+.tools a[aria-current=page]{background:var(--ink);color:var(--bg)}
+.tools a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,.drop:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+
+.ws{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,32px);min-height:560px}
+.ws h2{margin:0;font-size:clamp(26px,3.4vw,36px);line-height:1.1;letter-spacing:-.01em}
+.ws .lead{margin:8px 0 0;color:var(--muted);max-width:70ch}
+.note{margin:18px 0 0;padding:14px 16px;background:var(--soft);border-left:4px solid var(--acc);border-radius:4px}
+.note p{margin:0 0 6px}.note p:last-child{margin:0}
+.note ol{margin:6px 0;padding-left:20px}
+
+.drop{margin-top:22px;display:grid;place-items:center;text-align:center;gap:6px;padding:38px 16px;border:2px dashed var(--line);border-radius:12px;cursor:pointer;background:var(--soft);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--acc)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop strong{font-size:20px}
+.drop span{color:var(--muted);font-size:14px}
+.drop .pick{display:inline-block;margin-top:6px;background:var(--acc);color:var(--acc-ink);padding:10px 18px;border-radius:8px;font-weight:600}
+
+.files{list-style:none;margin:18px 0 0;padding:0;display:grid;gap:6px}
+.files li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+.files .tag{font-size:12px;font-weight:700;background:var(--ink);color:var(--bg);padding:3px 7px;border-radius:5px;min-width:44px;text-align:center}
+.files .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files .sz{color:var(--muted);font-size:14px;margin-left:8px}
+.files .err{display:block;color:var(--acc);font-size:14px;white-space:normal}
+.ctl{display:flex;gap:4px}
+.icon{width:40px;height:40px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer;display:grid;place-items:center;font-size:18px;line-height:1}
+.icon:hover{border-color:var(--ink)}
+.icon:disabled{opacity:.35;cursor:default}
+
+.pages{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.pg{border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px;background:var(--panel);cursor:grab}
+.pg.drag{opacity:.4}
+.pg.tgt{outline:3px solid var(--acc)}
+.pg .th{display:grid;place-items:center;height:150px;background:var(--soft);border-radius:6px;overflow:hidden}
+.pg img{max-width:100%;max-height:146px;box-shadow:0 1px 3px #0004;transition:transform .2s;background:#fff}
+.pg .lb{font-size:13px;color:var(--muted);display:flex;justify-content:space-between;gap:4px}
+.pg .ctl{justify-content:space-between}
+.pg .icon{width:30px;height:30px;font-size:15px}
+
+.opts{margin-top:22px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
+.opts label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.opts small{font-weight:400;color:var(--muted)}
+.opts select,.opts input{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:16px;font-weight:400}
+.opts input[type=color]{padding:4px}
+
+.act{margin-top:22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.primary{background:var(--acc);color:var(--acc-ink);border:0;border-radius:10px;padding:13px 26px;font-weight:700;font-size:17px;cursor:pointer;min-height:48px}
+.primary:disabled{opacity:.45;cursor:default}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:10px 16px;cursor:pointer;min-height:44px}
+.ghost:hover{border-color:var(--ink)}
+.status{color:var(--muted);font-size:15px}
+.bar{margin-top:12px;height:6px;background:var(--soft);border-radius:3px;overflow:hidden;visibility:hidden}
+.bar.on{visibility:visible}
+.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+
+.results{margin-top:24px;display:grid;gap:8px}
+.results h3{margin:0 0 4px;font-size:18px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;background:var(--soft)}
+.res .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.res small{display:block;color:var(--muted);font-weight:400}
+.res button{background:var(--ink);color:var(--bg);border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer;min-height:44px}
+.errs{color:var(--acc);margin:0;padding-left:18px}
+
+.foot{border-top:1px solid var(--line);color:var(--muted);font-size:14px;padding:18px 0 30px}
+.foot p{margin:4px 0;max-width:90ch}
+
+#render-host{position:absolute;left:-30000px;top:0;width:0;height:0;overflow:visible}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:10px;max-width:min(92vw,520px);opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.on{opacity:1}
+
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr);gap:16px}
+  .tools{position:static;display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}
+  .tools section{flex:none}
+  .tools ul{display:flex;gap:6px}
+  .tools a{white-space:nowrap;border:1px solid var(--line);background:var(--panel)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* páginas desenhadas para virar PDF (fora da tela) */
+.r-doc,.r-sheet{background:#fff;color:#111;color-scheme:light;font:14.6px/1.4 Calibri,Carlito,"Segoe UI",Arial,sans-serif}
+.r-doc p{margin:0 0 9px}
+.r-doc h1{font-size:26px;margin:14px 0 10px;line-height:1.2}
+.r-doc h2{font-size:21px;margin:14px 0 8px;line-height:1.2}
+.r-doc h3,.r-doc h4,.r-doc h5,.r-doc h6{font-size:17px;margin:12px 0 6px}
+.r-doc ul,.r-doc ol{margin:0 0 9px;padding-left:28px}
+.r-doc li{margin:0 0 3px}
+.r-doc table{border-collapse:collapse;margin:6px 0 12px;max-width:100%}
+.r-doc td,.r-doc th{border:1px solid #999;padding:4px 7px;vertical-align:top}
+.r-doc td p,.r-doc th p{margin:0}
+.r-doc img{max-width:100%;height:auto}
+.r-doc a{color:#1a4fb3;text-decoration:underline}
+.r-text{font:13px/1.45 Consolas,"DejaVu Sans Mono",Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.r-sheet{font:12px/1.3 Calibri,Carlito,Arial,sans-serif}
+.r-sheet h3{font-size:16px;margin:0 0 8px}
+.r-sheet table{border-collapse:collapse}
+.r-sheet td{border:1px solid #c8c8c8;padding:3px 7px;white-space:nowrap;vertical-align:bottom}
+.r-sheet td.num{text-align:right}
+.r-sheet tr:first-child td{font-weight:700;background:#f0f0f0}
+.r-doc h1.title{font-size:32px;margin:0 0 14px}
