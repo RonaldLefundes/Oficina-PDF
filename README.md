@@ -2,6 +2,8 @@
 
 Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é enviado para servidor.
 
+**Site:** https://ronaldlefundes.github.io/Oficina-PDF/
+
 ## Ferramentas
 
 **Converter para PDF**
@@ -53,7 +55,7 @@ Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é e
 ## Publicar no GitHub Pages
 
 1. No repositório: **Settings › Pages › Build and deployment › Source: Deploy from a branch**, branch `main`, pasta `/ (root)`.
-2. Em um ou dois minutos o site fica em `https://SEU-USUARIO.github.io/NOME-DO-REPOSITORIO/`.
+2. Em um ou dois minutos o site fica em https://ronaldlefundes.github.io/Oficina-PDF/
 
 Não tem etapa de build: é HTML, CSS e JavaScript puro.
 
