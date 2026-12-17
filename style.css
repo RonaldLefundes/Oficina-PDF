@@ -295,3 +295,8 @@ body.home .ws{background:transparent;border:0;padding:0;min-height:0}
 .r-xl table{border-collapse:collapse;table-layout:fixed;width:max-content}
 .r-xl td{padding:1px 3px;white-space:nowrap;overflow:hidden;box-sizing:border-box;line-height:1.2}
 .r-xl table.grid td{outline:1px solid #d4d4d4;outline-offset:-1px}
+.r-docx section.docx>article{flex:1 1 auto;min-height:0;margin-bottom:0;position:relative;z-index:1}
+.r-docx section.docx>footer{position:relative;z-index:1}
+.r-docx{font:10pt/normal "Times New Roman",Tinos,"Liberation Serif",serif;color:#000;color-scheme:light;text-align:left;letter-spacing:normal;word-spacing:normal}
+.r-docx div[style*="height: 0px"]{vertical-align:top}
+.r-docx p{hyphens:manual!important}

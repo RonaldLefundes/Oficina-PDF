@@ -274,7 +274,7 @@ async function load(buf) {
           const b = document.createElement('span');
           b.textContent = bullet;
           b.style.display = 'inline-block';
-          b.style.minWidth = indent < 0 ? px(-indent) + 'px' : '0';
+          b.style.minWidth = indent < 0 ? (-indent) + 'px' : '0';
           b.style.paddingRight = '0.4em';
           b.style.textIndent = '0';
           const bc = color(firstKid(all, 'buClr'));
@@ -313,6 +313,31 @@ async function load(buf) {
       return t;
     }
 
+    /* sombra externa (effectLst/outerShdw): o html2canvas não desenha box-shadow, então
+       a sombra vira camadas semitransparentes atrás do elemento */
+    function shadow(spPr) {
+      const sh = kid(kid(spPr, 'effectLst'), 'outerShdw');
+      if (!sh) return null;
+      const dist = px(num(sh, 'dist', 0)), dir = num(sh, 'dir', 0) / 60000 * Math.PI / 180, blur = px(num(sh, 'blurRad', 0));
+      const c = color(sh);
+      return { dx: Math.cos(dir) * dist, dy: Math.sin(dir) * dist, blur, rgb: c ? c.rgb : [0, 0, 0], a: c ? c.a ?? 1 : 0.4 };
+    }
+    function addShadow(parent, d, sh) {
+      if (!sh) return;
+      const n = Math.max(1, Math.min(6, Math.round(sh.blur / 2)));
+      for (let i = n; i >= 1; i--) {
+        const g = sh.blur * (i - 0.5) / n / 2;
+        const sd = document.createElement('div');
+        Object.assign(sd.style, {
+          position: 'absolute', left: `calc(${d.style.left} + ${sh.dx - g}px)`, top: `calc(${d.style.top} + ${sh.dy - g}px)`,
+          width: `calc(${d.style.width} + ${2 * g}px)`, height: `calc(${d.style.height} + ${2 * g}px)`,
+          transform: d.style.transform, borderRadius: d.style.borderRadius || (g + 'px'),
+          background: `rgba(${sh.rgb.join(',')},${(sh.a / (n + 1)).toFixed(3)})`
+        });
+        parent.appendChild(sd);
+      }
+    }
+
     /* elementos */
     async function shape(sp, pt, level, T, parent) {
       const { ph, chain } = chainOf(sp, level);
@@ -341,13 +366,17 @@ async function load(buf) {
         d.appendChild(img);
         const b = line(spPr, styleEl);
         if (b) { d.style.outline = b; d.style.outlineOffset = '-' + b.split('px')[0] + 'px'; }
+        addShadow(parent, d, shadow(spPr));
         parent.appendChild(d);
         return;
       }
       if (!ph || level === 'slide') {
         let fill = await fillCss(spPr, pt, styleEl);
         if (!fill && ph) for (const e of chain.slice(1)) { fill = await fillCss(kid(e, 'spPr'), pt, null); if (fill) break; }
-        if (fill && fill !== 'transparent' && geom !== 'line' && !geom.includes('Connector')) d.style.background = fill;
+        if (fill && fill !== 'transparent' && geom !== 'line' && !geom.includes('Connector')) {
+          d.style.background = fill;
+          if (!geom.includes('Arrow') && !['triangle', 'diamond'].includes(geom)) addShadow(parent, d, shadow(spPr));
+        }
         const b = line(spPr, styleEl);
         if (geom === 'line' || geom.includes('Connector')) {
           if (b) { if (h > w) d.style.borderLeft = b; else d.style.borderTop = b; }

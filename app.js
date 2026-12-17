@@ -16,7 +16,7 @@ const IMG_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'avif', 'jfi
 
 /* ---------- bibliotecas, carregadas só quando precisa ---------- */
 const LIBS = {
-  pdflib: 'lib/pdf-lib.min.js', pdfjs: 'lib/pdf.min.js', docxp: 'lib/docx-preview.min.js', exceljs: 'lib/exceljs.min.js',
+  pdflib: 'lib/pdf-lib.min.js', pdfjs: 'lib/pdf.min.js', docxp: 'lib/docx-preview.js', exceljs: 'lib/exceljs.min.js',
   xlsx: 'lib/xlsx.full.min.js', jszip: 'lib/jszip.min.js', h2c: 'lib/html2canvas.min.js',
   pptxgen: 'lib/pptxgen.bundle.js', tesseract: 'lib/tesseract/tesseract.min.js', tesspor: 'lib/tesseract/por.traineddata.js'
 };
@@ -533,21 +533,50 @@ const BULLETS = { '\uF0B7': '•', '\uF0A7': '▪', '\uF0D8': '➢', '\uF0FC': '
 async function appendWord(doc, f, o, sub) {
   await need('jszip', 'h2c', 'pdflib');
   await need('docxp');
+  const buf = await f.arrayBuffer();
+  const OPT = {
+    inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: true, experimental: true,
+    renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: false
+  };
   const host = $('#render-host');
   const st = document.createElement('div'), box = document.createElement('div');
   box.className = 'r-docx';
   host.append(st, box);
+  const blobs = new Set();
+  const freeBlobs = keep => box.querySelectorAll('img').forEach(i => { if (i.src.startsWith('blob:') && !keep) URL.revokeObjectURL(i.src); });
   try {
-    try {
-      await docx.renderAsync(await f.arrayBuffer(), box, st, {
-        inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: false, experimental: true,
-        renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true
+    /* O .docx não diz onde cada página termina: desenha, acha o que passou da folha,
+       insere uma quebra de página ali e desenha de novo, até tudo caber. */
+    let plan = [];
+    const key = b => b.i * 1e6 + (b.r || 0);
+    for (let it = 0; it < 400; it++) {
+      let d;
+      try { d = await docx.parseAsync(buf, OPT); } catch { throw new Error('não consegui ler este .docx. Ele pode estar corrompido ou protegido por senha.'); }
+      const starts = prepDocx(d, plan);
+      const pn = d.documentPart.body.props?.pageNumber?.start, pn0 = pn != null && Number.isFinite(+pn) ? +pn : 1;
+      const nodes = await docx.renderDocument(d, OPT);
+      freeBlobs(false);
+      st.replaceChildren(...nodes.filter(n => n.nodeName === 'STYLE'));
+      box.replaceChildren(...nodes.filter(n => n.nodeName !== 'STYLE'));
+      for (const el of st.querySelectorAll('style'))
+        el.textContent = el.textContent.replace(/[\uF020-\uF0FF]/g, c => BULLETS[c] || '•').replace(/font-family: ?(Symbol|Wingdings)[^;]*;/g, '');
+      const secs = box.querySelectorAll(':scope > section.docx');
+      secs.forEach((sec, k) => {
+        if (sec.style.minHeight) sec.style.height = sec.style.minHeight;
+        sec.querySelectorAll('.of-fld-page').forEach(e => { e.textContent = k + pn0; });
+        sec.querySelectorAll('.of-fld-pages').forEach(e => { e.textContent = secs.length; });
       });
-    } catch { throw new Error('não consegui ler este .docx. Ele pode estar corrompido ou protegido por senha.'); }
-    for (const el of st.querySelectorAll('style'))
-      el.textContent = el.textContent.replace(/[\uF020-\uF0FF]/g, c => BULLETS[c] || '•').replace(/font-family: ?(Symbol|Wingdings)[^;]*;/g, '');
+      window.__docxApplyTabs?.();
+      window.__docxApplyTabs = null;
+      const add = docxBreaks(box, starts);
+      if (!add.length) break;
+      /* as quebras depois desta foram planejadas com o conteúdo antigo: refaz */
+      plan = plan.filter(b => key(b) < key(add[0]));
+      plan.push(...add);
+      setStatus(`${f.name}: montando as páginas`);
+    }
     await waitImages(box);
-    const pages = paginateDocx(box);
+    const pages = [...box.querySelectorAll(':scope > section.docx')];
     if (!pages.length) throw new Error('o documento está vazio.');
     const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
     for (let i = 0; i < pages.length; i++) {
@@ -561,66 +590,114 @@ async function appendWord(doc, f, o, sub) {
       textLayer(doc.getPage(doc.getPageCount() - 1), sec, font, H);
       sub?.((i + 1) / pages.length);
     }
-  } finally { box.remove(); st.remove(); }
+  } finally { freeBlobs(false); box.remove(); st.remove(); }
 }
 
-/* Quebra em páginas as seções maiores que a folha (o .docx não guarda onde cada página termina). */
-function paginateDocx(box) {
-  const out = [];
-  for (const sec of [...box.querySelectorAll(':scope > section.docx')]) {
-    const probe = document.createElement('div');
-    probe.style.height = sec.style.minHeight || '792pt';
-    box.appendChild(probe);
-    const H = probe.offsetHeight;
-    probe.remove();
-    if (sec.scrollHeight <= H + 2) { sec.style.height = H + 'px'; out.push(sec); continue; }
-    const art = sec.querySelector(':scope > article');
-    if (!art) { out.push(sec); continue; }
-    const head = sec.querySelector(':scope > header'), foot = sec.querySelector(':scope > footer');
-    const nodes = [...art.childNodes];
-    let pa;
-    const newPage = () => {
-      const p = sec.cloneNode(false);
-      p.style.height = H + 'px';
-      pa = art.cloneNode(false);
-      if (head) p.appendChild(head.cloneNode(true));
-      p.appendChild(pa);
-      if (foot) p.appendChild(foot.cloneNode(true));
-      sec.before(p);
-      out.push(p);
-      return p;
-    };
-    let page = newPage();
-    const over = () => page.scrollHeight > H + 2;
-    for (const n of nodes) {
-      pa.appendChild(n);
-      if (!over()) continue;
-      if (n.nodeType === 1 && n.tagName === 'TABLE' && n.rows.length > 1) {
-        const rows = [...n.rows];
-        const shell = () => { const t = n.cloneNode(true); [...t.rows].forEach(r => r.remove()); return t; };
-        const parentOf = (t) => t.tBodies[0] || t;
-        n.remove();
-        let t = shell(), cnt = 0;
-        pa.appendChild(t);
-        for (const r of rows) {
-          parentOf(t).appendChild(r);
-          if (!over()) { cnt++; continue; }
-          r.remove();
-          if (!cnt) t.remove();
-          if (cnt || pa.childNodes.length) page = newPage();
-          t = shell(); cnt = 1;
-          pa.appendChild(t);
-          parentOf(t).appendChild(r);
+/* Campos PAGE e NUMPAGES: o docx-preview não calcula; troca por marcadores preenchidos depois. */
+function docxFields(root) {
+  const kind = t => /^\s*PAGE\b/i.test(t || '') ? 'page' : /^\s*(NUMPAGES|SECTIONPAGES)\b/i.test(t || '') ? 'pages' : null;
+  const mark = (k, r) => ({ type: 'run', cssStyle: r?.cssStyle, verticalAlign: r?.verticalAlign, className: 'of-fld-' + k, children: [{ type: 'text', text: '0' }] });
+  const para = p => {
+    let st = null;
+    const out = [];
+    for (const r of p.children) {
+      if (r?.type === 'simpleField') { const k = kind(r.instruction); out.push(k ? mark(k) : r); continue; }
+      if (r?.type !== 'run' || !r.children) { if (!st?.skip) out.push(r); continue; }
+      if (r.fieldRun) {
+        for (const c of r.children) {
+          if (c.type === 'complexField' && c.charType === 'begin') st = { instr: '' };
+          else if (c.type === 'instruction' && st) st.instr += c.text || '';
+          else if (c.type === 'complexField' && c.charType === 'separate' && st) { if (kind(st.instr)) { out.push(mark(kind(st.instr), r)); st.skip = true; } }
+          else if (c.type === 'complexField' && c.charType === 'end') { if (st && !st.skip && kind(st.instr)) out.push(mark(kind(st.instr), r)); st = null; }
         }
-      } else if (pa.childNodes.length > 1) {
-        n.remove();
-        page = newPage();
-        pa.appendChild(n);
+        out.push(r);
+        continue;
       }
+      if (!st?.skip) out.push(r);
     }
-    sec.remove();
+    p.children = out;
+  };
+  const walk = e => {
+    if (!e || typeof e !== 'object' || !Array.isArray(e.children)) return;
+    if (e.type === 'paragraph') para(e);
+    e.children.forEach(walk);
+  };
+  walk(root);
+}
+
+/* Marca cada bloco do corpo (ofb<i>) e aplica as quebras planejadas. Devolve os blocos que abrem seção. */
+function prepDocx(d, plan) {
+  for (const part of d.parts || []) if (part.rootElement) docxFields(part.rootElement);
+  for (const part of [d.footnotesPart, d.endnotesPart]) for (const n of part?.notes || []) docxFields(n);
+  docxFields(d.documentPart.body);
+  const body = d.documentPart.body.children;
+  const starts = new Set([0]);
+  body.forEach((e, i) => {
+    e.className = [e.className, 'ofb', 'ofb' + i].filter(Boolean).join(' ');
+    if (e.sectionProps) starts.add(i + 1);
+  });
+  const brk = () => ({ type: 'paragraph', children: [{ type: 'run', children: [{ type: 'break', break: 'page' }] }], cssStyle: { display: 'none' } });
+  const byEl = {};
+  for (const b of plan) (byEl[b.i] ??= []).push(b.r ?? 0);
+  for (const i of Object.keys(byEl).map(Number).sort((x, y) => y - x)) {
+    const e = body[i], cuts = [...new Set(byEl[i])].sort((x, y) => x - y);
+    if (!e) continue;
+    const ins = [];
+    if (cuts[0] === 0) ins.push(brk());
+    const rc = cuts.filter(c => c > 0);
+    if (e.type === 'table' && rc.length) {
+      const rows = e.children, hdr = [];
+      for (const r of rows) { if (r.isHeader) hdr.push(r); else break; }
+      const bounds = [0, ...rc, rows.length];
+      for (let k = 0; k < bounds.length - 1; k++) {
+        const part = rows.slice(bounds[k], bounds[k + 1]);
+        const h = k ? hdr.filter(x => !part.includes(x)) : [];
+        if (k) ins.push(brk());
+        ins.push({ ...e, children: [...h.map(x => ({ ...x })), ...part], className: `${e.className} ofr${bounds[k]} ofh${h.length}` });
+      }
+    } else ins.push(e);
+    body.splice(i, 1, ...ins);
   }
-  return out;
+  return starts;
+}
+
+/* Acha a primeira página que passou da folha e devolve onde quebrar. */
+function docxBreaks(box, starts) {
+  const idx = el => { const m = / ofb(\d+)\b/.exec(' ' + el.className); return m ? +m[1] : null; };
+  for (const pg of box.querySelectorAll(':scope > section.docx')) {
+    const art = pg.querySelector(':scope > article');
+    if (!art) continue;
+    const ar = art.getBoundingClientRect(), cap = art.clientHeight;
+    const kids = [...art.children].filter(c => c.getClientRects().length);
+    if (!kids.some(c => c.getBoundingClientRect().bottom > ar.bottom + 1)) continue;
+    /* página que abre seção: só uma quebra (o cabeçalho das próximas muda); nas outras, preenche de uma vez */
+    const single = starts.has(idx(kids[0]));
+    const out = [];
+    let top = ar.top, n = 0;
+    for (const c of kids) {
+      const r = c.getBoundingClientRect(), i = idx(c);
+      if (r.bottom - top <= cap + 1) { n++; continue; }
+      if (c.tagName === 'TABLE' && c.rows.length > 1 && i != null) {
+        const off = +(/\bofr(\d+)/.exec(c.className)?.[1] || 0), hd = +(/\bofh(\d+)/.exec(c.className)?.[1] || 0);
+        const rows = [...c.rows];
+        for (let k = 0; k < rows.length; k++) {
+          const rb = rows[k].getBoundingClientRect();
+          if (rb.bottom - top <= cap + 1 || !n || k <= hd && k === 0) { n++; continue; }
+          if (k <= hd) { n++; continue; }
+          out.push(k === hd && !off ? { i } : { i, r: off + k - hd });
+          top = rb.top; n = 1;
+          if (single) return out;
+        }
+        continue;
+      }
+      if (!n || i == null) { n++; continue; }
+      out.push({ i });
+      top = r.top; n = 1;
+      if (single) return out;
+    }
+    if (out.length) return out;
+  }
+  return [];
 }
 
 /* Texto invisível sobre a imagem da página: permite selecionar e pesquisar. */
@@ -916,6 +993,7 @@ async function appendPptx(doc, f, sub) {
   try { deck = await window.PptxRender.load(await f.arrayBuffer()); }
   catch (e) { console.error(e); throw new Error('não consegui ler esta apresentação. Ela pode estar corrompida ou protegida por senha.'); }
   const host = $('#render-host');
+  let font = null;
   for (let i = 0; i < deck.count; i++) {
     const el = await deck.render(i);
     host.appendChild(el);
@@ -924,6 +1002,7 @@ async function appendPptx(doc, f, sub) {
       const c = await html2canvas(el, { scale: 1600 / el.offsetWidth, backgroundColor: '#ffffff', logging: false, useCORS: true });
       await addCanvasPage(doc, c, deck.widthPt, deck.heightPt);
       c.width = c.height = 0;
+      textLayer(doc.getPage(doc.getPageCount() - 1), el, font || (font = await doc.embedFont(PDFLib.StandardFonts.Helvetica)), deck.heightPt, { s: deck.widthPt / (el.offsetWidth * 0.75) });
     } finally { el.remove(); }
     sub?.((i + 1) / deck.count);
   }
