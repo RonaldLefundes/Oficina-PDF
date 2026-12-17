@@ -16,7 +16,7 @@ const IMG_EXT = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg', 'avif', 'jfi
 
 /* ---------- bibliotecas, carregadas só quando precisa ---------- */
 const LIBS = {
-  pdflib: 'lib/pdf-lib.min.js', pdfjs: 'lib/pdf.min.js', mammoth: 'lib/mammoth.browser.min.js',
+  pdflib: 'lib/pdf-lib.min.js', pdfjs: 'lib/pdf.min.js', docxp: 'lib/docx-preview.min.js', exceljs: 'lib/exceljs.min.js',
   xlsx: 'lib/xlsx.full.min.js', jszip: 'lib/jszip.min.js', h2c: 'lib/html2canvas.min.js',
   pptxgen: 'lib/pptxgen.bundle.js', tesseract: 'lib/tesseract/tesseract.min.js', tesspor: 'lib/tesseract/por.traineddata.js'
 };
@@ -505,6 +505,7 @@ async function htmlToPages(doc, el, o, sub, sel) {
       start = end;
     }
     const SC = 2;
+    let font = null;
     for (let i = 0; i < cuts.length; i++) {
       const [a, b] = cuts[i];
       const shot = await html2canvas(el, {
@@ -519,27 +520,131 @@ async function htmlToPages(doc, el, o, sub, sel) {
       ctx.drawImage(shot, m * SC, m * SC, shot.width * s, shot.height * s);
       await addCanvasPage(doc, pc, W, H);
       shot.width = shot.height = pc.width = pc.height = 0;
+      if (o.text !== false) textLayer(doc.getPage(doc.getPageCount() - 1), el, font || (font = await doc.embedFont(PDFLib.StandardFonts.Helvetica)), H, { s, ox: m, oy: m, a, b });
       sub?.((i + 1) / cuts.length);
     }
   } finally { el.remove(); }
 }
 
-const DOC_SEL = 'p,li,h1,h2,h3,h4,h5,h6,tr,img,blockquote,pre,.ln';
 
+/* Word: o docx-preview desenha o documento com fontes, cores, tabelas, imagens,
+   cabeçalho e rodapé; cada página vira imagem com uma camada de texto invisível. */
+const BULLETS = { '\uF0B7': '•', '\uF0A7': '▪', '\uF0D8': '➢', '\uF0FC': '✓', '\uF076': '❖', '\uF0A8': '□', '\uF06E': '■', '\uF0E0': '➔', '\uF0B2': '○' };
 async function appendWord(doc, f, o, sub) {
-  await need('mammoth');
-  let res;
+  await need('jszip', 'h2c', 'pdflib');
+  await need('docxp');
+  const host = $('#render-host');
+  const st = document.createElement('div'), box = document.createElement('div');
+  box.className = 'r-docx';
+  host.append(st, box);
   try {
-    res = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, {
-      styleMap: ["p[style-name='Title'] => h1.title:fresh", "p[style-name='Subtitle'] => h2:fresh",
-        "p[style-name='Título'] => h1.title:fresh", "p[style-name='Subtítulo'] => h2:fresh"]
-    });
-  } catch { throw new Error('não consegui ler este .docx. Ele pode estar corrompido ou protegido por senha.'); }
-  const el = document.createElement('div');
-  el.className = 'r-doc';
-  el.innerHTML = res.value || '<p></p>';
-  el.querySelectorAll('a').forEach(a => a.removeAttribute('href'));
-  await htmlToPages(doc, el, { ...o, orient: 'p', margin: 64, wrap: true }, sub, DOC_SEL);
+    try {
+      await docx.renderAsync(await f.arrayBuffer(), box, st, {
+        inWrapper: false, breakPages: true, ignoreLastRenderedPageBreak: false, experimental: true,
+        renderHeaders: true, renderFooters: true, renderFootnotes: true, renderEndnotes: true, useBase64URL: true
+      });
+    } catch { throw new Error('não consegui ler este .docx. Ele pode estar corrompido ou protegido por senha.'); }
+    for (const el of st.querySelectorAll('style'))
+      el.textContent = el.textContent.replace(/[\uF020-\uF0FF]/g, c => BULLETS[c] || '•').replace(/font-family: ?(Symbol|Wingdings)[^;]*;/g, '');
+    await waitImages(box);
+    const pages = paginateDocx(box);
+    if (!pages.length) throw new Error('o documento está vazio.');
+    const font = await doc.embedFont(PDFLib.StandardFonts.Helvetica);
+    for (let i = 0; i < pages.length; i++) {
+      const sec = pages[i], w = sec.offsetWidth, h = sec.offsetHeight, W = w * 0.75, H = h * 0.75;
+      const shot = await html2canvas(sec, {
+        scale: 2, backgroundColor: '#ffffff', logging: false, useCORS: true,
+        windowWidth: Math.max(document.documentElement.clientWidth, w + 100)
+      });
+      await addCanvasPage(doc, shot, W, H);
+      shot.width = shot.height = 0;
+      textLayer(doc.getPage(doc.getPageCount() - 1), sec, font, H);
+      sub?.((i + 1) / pages.length);
+    }
+  } finally { box.remove(); st.remove(); }
+}
+
+/* Quebra em páginas as seções maiores que a folha (o .docx não guarda onde cada página termina). */
+function paginateDocx(box) {
+  const out = [];
+  for (const sec of [...box.querySelectorAll(':scope > section.docx')]) {
+    const probe = document.createElement('div');
+    probe.style.height = sec.style.minHeight || '792pt';
+    box.appendChild(probe);
+    const H = probe.offsetHeight;
+    probe.remove();
+    if (sec.scrollHeight <= H + 2) { sec.style.height = H + 'px'; out.push(sec); continue; }
+    const art = sec.querySelector(':scope > article');
+    if (!art) { out.push(sec); continue; }
+    const head = sec.querySelector(':scope > header'), foot = sec.querySelector(':scope > footer');
+    const nodes = [...art.childNodes];
+    let pa;
+    const newPage = () => {
+      const p = sec.cloneNode(false);
+      p.style.height = H + 'px';
+      pa = art.cloneNode(false);
+      if (head) p.appendChild(head.cloneNode(true));
+      p.appendChild(pa);
+      if (foot) p.appendChild(foot.cloneNode(true));
+      sec.before(p);
+      out.push(p);
+      return p;
+    };
+    let page = newPage();
+    const over = () => page.scrollHeight > H + 2;
+    for (const n of nodes) {
+      pa.appendChild(n);
+      if (!over()) continue;
+      if (n.nodeType === 1 && n.tagName === 'TABLE' && n.rows.length > 1) {
+        const rows = [...n.rows];
+        const shell = () => { const t = n.cloneNode(true); [...t.rows].forEach(r => r.remove()); return t; };
+        const parentOf = (t) => t.tBodies[0] || t;
+        n.remove();
+        let t = shell(), cnt = 0;
+        pa.appendChild(t);
+        for (const r of rows) {
+          parentOf(t).appendChild(r);
+          if (!over()) { cnt++; continue; }
+          r.remove();
+          if (!cnt) t.remove();
+          if (cnt || pa.childNodes.length) page = newPage();
+          t = shell(); cnt = 1;
+          pa.appendChild(t);
+          parentOf(t).appendChild(r);
+        }
+      } else if (pa.childNodes.length > 1) {
+        n.remove();
+        page = newPage();
+        pa.appendChild(n);
+      }
+    }
+    sec.remove();
+  }
+  return out;
+}
+
+/* Texto invisível sobre a imagem da página: permite selecionar e pesquisar. */
+function textLayer(pg, root, font, H, t = {}) {
+  const r0 = root.getBoundingClientRect(), k = 0.75, ok = {}, range = document.createRange();
+  const sc = t.s || 1, ox = t.ox || 0, oy = t.oy || 0, a = t.a ?? 0, b = t.b ?? r0.height;
+  const safe = s => [...s].filter(c => ok[c] ?? (ok[c] = (() => { try { font.encodeText(c); return true; } catch { return false; } })())).join('');
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  for (let n; (n = walk.nextNode());) {
+    const re = /\S+/g;
+    for (let m; (m = re.exec(n.data));) {
+      range.setStart(n, m.index); range.setEnd(n, m.index + m[0].length);
+      const r = range.getClientRects()[0];
+      if (!r || r.width < 1) continue;
+      const top = r.top - r0.top, mid = top + r.height / 2;
+      if (mid < a || mid >= b) continue;
+      const s = safe(m[0]);
+      if (!s) continue;
+      const w = r.width * sc * k, hgt = r.height * sc * k;
+      const size = Math.min(300, Math.max(1, w / Math.max(0.1, font.widthOfTextAtSize(s, 1))));
+      const x = (ox + (r.left - r0.left) * sc) * k, y = H - (oy + (top + r.height - a) * sc) * k + hgt * 0.22;
+      try { pg.drawText(s, { x, y, size, font, opacity: 0 }); } catch { }
+    }
+  }
 }
 
 function trimSheet(ws) {
@@ -553,6 +658,8 @@ function trimSheet(ws) {
     if (a.c > mc) mc = a.c;
     if (c.t === 'n' && (!c.z || c.z === 'General') && typeof c.v === 'number' && !Number.isInteger(c.v))
       c.w = c.v.toLocaleString('pt-BR', { maximumSignificantDigits: 10, useGrouping: false });
+    else if (c.t === 'n' && c.z && c.z !== 'General' && typeof c.w === 'string' && !XLSX.SSF.is_date(c.z))
+      c.w = c.w.replace(/[.,]/g, ch => ch === '.' ? ',' : '.');
   }
   (ws['!merges'] || []).forEach(mg => { mr = Math.max(mr, mg.e.r); mc = Math.max(mc, mg.e.c); });
   if (mr < 0) return false;
@@ -562,9 +669,36 @@ function trimSheet(ws) {
 
 async function appendExcel(doc, f, o, sub) {
   await need('xlsx');
-  let wb;
-  try { wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellStyles: false, cellDates: true }); }
+  let wb, buf = await f.arrayBuffer();
+  try { wb = XLSX.read(buf, { type: 'array', cellStyles: false, cellDates: true, cellNF: true }); }
   catch { throw new Error('não consegui ler esta planilha. Ela pode estar corrompida ou protegida por senha.'); }
+  if (['xlsx', 'xlsm'].includes(ext(f.name))) {
+    let xw = null;
+    try { await need('exceljs'); xw = new ExcelJS.Workbook(); await xw.xlsx.load(buf); }
+    catch {
+      /* planilhas geradas por outros programas usam caminhos absolutos que o ExcelJS não entende */
+      try {
+        await need('jszip');
+        const z = await JSZip.loadAsync(buf);
+        for (const n of Object.keys(z.files).filter(n => /^xl\/.+\/_rels\/.+\.rels$/.test(n)))
+          z.file(n, (await z.file(n).async('string')).replace(/Target="\/xl\/([^"]+)"/g, 'Target="../$1"'));
+        for (const n of Object.keys(z.files).filter(n => /^xl\/drawings\/[^/]+\.xml$/.test(n))) {
+          const t = await z.file(n).async('string');
+          if (/<wsDr[\s>]/.test(t)) z.file(n, t.replace(/<(\/?)([A-Za-z]+)(?=[\s>\/])/g, '<$1xdr:$2').replace('xmlns="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"', 'xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"'));
+        }
+        try { xw = new ExcelJS.Workbook(); await xw.xlsx.load(await z.generateAsync({ type: 'arraybuffer' })); }
+        catch {
+          /* último recurso: sem as imagens */
+          for (const n of Object.keys(z.files).filter(n => /^xl\/worksheets\/_rels\/.+\.rels$/.test(n)))
+            z.file(n, (await z.file(n).async('string')).replace(/<Relationship [^>]*\/drawing"[^>]*\/>/g, ''));
+          for (const n of Object.keys(z.files).filter(n => /^xl\/worksheets\/[^/]+\.xml$/.test(n)))
+            z.file(n, (await z.file(n).async('string')).replace(/<drawing [^>]*\/>/g, ''));
+          xw = new ExcelJS.Workbook(); await xw.xlsx.load(await z.generateAsync({ type: 'arraybuffer' }));
+        }
+      } catch { xw = null; }
+    }
+    if (xw) return appendExcelStyled(doc, wb, xw, o, sub);
+  }
   const names = wb.SheetNames.filter(n => { const ws = wb.Sheets[n]; return ws && !ws['!type'] && trimSheet(ws); });
   if (!names.length) throw new Error('a planilha está vazia.');
   for (let i = 0; i < names.length; i++) {
@@ -578,6 +712,188 @@ async function appendExcel(doc, f, o, sub) {
     if (wb.SheetNames.length > 1) { const h = document.createElement('h3'); h.textContent = names[i]; el.appendChild(h); }
     el.appendChild(document.adoptNode(table));
     await htmlToPages(doc, el, { ...o, margin: 36 }, p => sub?.((i + p) / names.length), 'tr,h3');
+  }
+}
+
+/* Excel com formatação: cores, fontes, bordas, alinhamento, larguras, mesclagens e imagens. */
+const XL_IDX = ['000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF', '000000', 'FFFFFF', 'FF0000', '00FF00', '0000FF', 'FFFF00', 'FF00FF', '00FFFF', '800000', '008000', '000080', '808000', '800080', '008080', 'C0C0C0', '808080', '9999FF', '993366', 'FFFFCC', 'CCFFFF', '660066', 'FF8080', '0066CC', 'CCCCFF', '000080', 'FF00FF', 'FFFF00', '00FFFF', '800080', '800000', '008080', '0000FF', '00CCFF', 'CCFFFF', 'CCFFCC', 'FFFF99', '99CCFF', 'FF99CC', 'CC99FF', 'FFCC99', '3366FF', '33CCCC', '99CC00', 'FFCC00', 'FF9900', 'FF6600', '666699', '969696', '003366', '339966', '003300', '333300', '993300', '993366', '333399', '333333'];
+function xlTheme(xw) {
+  const def = ['FFFFFF', '000000', 'E7E6E6', '44546A', '4472C4', 'ED7D31', 'A5A5A5', 'FFC000', '5B9BD5', '70AD47', '0563C1', '954F72'];
+  try {
+    const x = new DOMParser().parseFromString(xw._themes?.theme1 || '', 'application/xml');
+    const sch = x.getElementsByTagNameNS('*', 'clrScheme')[0];
+    if (!sch) return def;
+    const get = n => { const e = sch.getElementsByTagNameNS('*', n)[0]?.firstElementChild; return e && (e.getAttribute('lastClr') || e.getAttribute('val')); };
+    const t = ['lt1', 'dk1', 'lt2', 'dk2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hlink', 'folHlink'].map(get);
+    return t.map((c, i) => (c && /^[0-9A-F]{6}$/i.test(c)) ? c : def[i]);
+  } catch { return def; }
+}
+function xlColor(c, theme, fallback) {
+  if (!c) return fallback;
+  let hex = null;
+  if (c.argb) hex = String(c.argb).slice(-6);
+  else if (c.theme != null) hex = theme[c.theme];
+  else if (c.indexed != null) hex = c.indexed === 64 ? '000000' : XL_IDX[c.indexed];
+  if (!hex || !/^[0-9A-F]{6}$/i.test(hex)) return fallback;
+  let [r, g, b] = [0, 2, 4].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const t = c.tint || 0;
+  if (t) {
+    const max = Math.max(r, g, b) / 255, min = Math.min(r, g, b) / 255;
+    let l = (max + min) / 2, s = 0, h = 0;
+    const d = max - min;
+    if (d) {
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      const R = r / 255, G = g / 255, B = b / 255;
+      h = max === R ? (G - B) / d + (G < B ? 6 : 0) : max === G ? (B - R) / d + 2 : (R - G) / d + 4;
+      h /= 6;
+    }
+    l = t < 0 ? l * (1 + t) : l * (1 - t) + t;
+    const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+    const f = x => { x = (x + 1) % 1; return x < 1 / 6 ? p + (q - p) * 6 * x : x < 0.5 ? q : x < 2 / 3 ? p + (q - p) * (2 / 3 - x) * 6 : p; };
+    [r, g, b] = s ? [f(h + 1 / 3), f(h), f(h - 1 / 3)].map(x => Math.round(x * 255)) : [l, l, l].map(x => Math.round(x * 255));
+  }
+  return `rgb(${r},${g},${b})`;
+}
+const XL_BORDER = { thin: '1px solid', hair: '1px dotted', dotted: '1px dotted', dashed: '1px dashed', dashDot: '1px dashed', dashDotDot: '1px dashed', medium: '2px solid', mediumDashed: '2px dashed', mediumDashDot: '2px dashed', mediumDashDotDot: '2px dashed', slantDashDot: '2px dashed', thick: '3px solid', double: '3px double' };
+
+async function appendExcelStyled(doc, wb, xw, o, sub) {
+  const theme = xlTheme(xw);
+  const sheets = xw.worksheets.filter(ws => ws.state !== 'hidden' && ws.state !== 'veryHidden' && wb.Sheets[ws.name] && trimSheet(wb.Sheets[ws.name]));
+  if (!sheets.length) throw new Error('a planilha está vazia.');
+  const host = $('#render-host');
+  for (let si = 0; si < sheets.length; si++) {
+    const xs = sheets[si], ws = wb.Sheets[xs.name];
+    let rg = XLSX.utils.decode_range(ws['!ref']);
+    const pa = xs.pageSetup?.printArea;
+    if (pa) try { rg = XLSX.utils.decode_range(String(pa).split(',')[0].replace(/\$/g, '').replace(/^.*!/, '')); } catch { }
+    const imgs = (xs.getImages?.() || []).map(im => ({ im, tl: im.range?.tl, br: im.range?.br, ext: im.range?.ext })).filter(x => x.tl);
+    for (const x of imgs) {
+      rg.e.c = Math.max(rg.e.c, Math.ceil(x.br?.nativeCol ?? x.br?.col ?? x.tl.nativeCol ?? x.tl.col ?? 0));
+      rg.e.r = Math.max(rg.e.r, Math.ceil(x.br?.nativeRow ?? x.br?.row ?? x.tl.nativeRow ?? x.tl.row ?? 0));
+    }
+    const cover = new Set(), span = {};
+    for (const m of (xs.model?.merges || [])) {
+      try {
+        const d = XLSX.utils.decode_range(m);
+        span[d.s.r + ',' + d.s.c] = [d.e.r - d.s.r + 1, d.e.c - d.s.c + 1];
+        for (let r = d.s.r; r <= d.e.r; r++) for (let c = d.s.c; c <= d.e.c; c++) if (r !== d.s.r || c !== d.s.c) cover.add(r + ',' + c);
+      } catch { }
+    }
+    const colW = [], dW = xs.properties?.defaultColWidth || 8.43;
+    for (let c = rg.s.c; c <= rg.e.c; c++) {
+      const col = xs.getColumn(c + 1);
+      colW.push(col.hidden ? 0 : Math.round(((col.width || dW) * 7 + 5)));
+    }
+    const dH = xs.properties?.defaultRowHeight || 15;
+    const grid = xs.pageSetup?.showGridLines;
+    const table = document.createElement('table');
+    table.className = 'xl' + (grid ? ' grid' : '');
+    const cg = document.createElement('colgroup');
+    colW.forEach(w => { const c = document.createElement('col'); c.style.width = w + 'px'; cg.appendChild(c); });
+    table.appendChild(cg);
+    const tb = document.createElement('tbody');
+    table.appendChild(tb);
+    for (let r = rg.s.r; r <= rg.e.r; r++) {
+      const xr = xs.getRow(r + 1);
+      const tr = document.createElement('tr');
+      if (xr.hidden) { tr.style.display = 'none'; tb.appendChild(tr); continue; }
+      tr.style.height = Math.round((xr.height || dH) * 4 / 3) + 'px';
+      for (let c = rg.s.c; c <= rg.e.c; c++) {
+        if (cover.has(r + ',' + c)) continue;
+        const td = document.createElement('td');
+        const sp = span[r + ',' + c];
+        if (sp) { if (sp[0] > 1) td.rowSpan = Math.min(sp[0], rg.e.r - r + 1); if (sp[1] > 1) td.colSpan = Math.min(sp[1], rg.e.c - c + 1); }
+        if (!colW[c - rg.s.c] && !sp) td.style.display = 'none';
+        const xc = xs.getCell(r + 1, c + 1), sc = ws[XLSX.utils.encode_cell({ r, c })];
+        const st = xc.style || {}, fn = st.font || {}, al = st.alignment || {}, fl = st.fill, bd = st.border || {};
+        const css = td.style;
+        if (fn.name) css.fontFamily = `"${fn.name}", Calibri, Carlito, Arial, sans-serif`;
+        if (fn.size) css.fontSize = (fn.size * 4 / 3) + 'px';
+        if (fn.bold) css.fontWeight = '700';
+        if (fn.italic) css.fontStyle = 'italic';
+        if (fn.underline || fn.strike) css.textDecoration = [fn.underline && 'underline', fn.strike && 'line-through'].filter(Boolean).join(' ');
+        if (fn.color) css.color = xlColor(fn.color, theme, '#000');
+        if (fl?.type === 'pattern' && fl.pattern && fl.pattern !== 'none') css.background = xlColor(fl.pattern === 'solid' ? fl.fgColor : (fl.fgColor || fl.bgColor), theme, '');
+        else if (fl?.type === 'gradient' && fl.stops?.length) css.background = xlColor(fl.stops[0].color, theme, '');
+        for (const side of ['top', 'right', 'bottom', 'left']) {
+          const b = bd[side];
+          if (b?.style && XL_BORDER[b.style]) css['border' + side[0].toUpperCase() + side.slice(1)] = `${XL_BORDER[b.style]} ${xlColor(b.color, theme, '#000')}`;
+        }
+        let text = '', isNum = false;
+        const v = xc.value;
+        if (v && typeof v === 'object' && v.richText) {
+          for (const run of v.richText) {
+            const s = document.createElement('span');
+            s.textContent = run.text;
+            const rf = run.font || {};
+            if (rf.bold) s.style.fontWeight = '700';
+            if (rf.italic) s.style.fontStyle = 'italic';
+            if (rf.size) s.style.fontSize = (rf.size * 4 / 3) + 'px';
+            if (rf.color) s.style.color = xlColor(rf.color, theme, '');
+            if (rf.name) s.style.fontFamily = `"${rf.name}", Calibri, Arial, sans-serif`;
+            if (rf.underline) s.style.textDecoration = 'underline';
+            td.appendChild(s);
+          }
+        } else {
+          if (sc) { text = sc.w ?? (sc.v instanceof Date ? sc.v.toLocaleDateString('pt-BR') : (sc.v ?? '')); isNum = sc.t === 'n' || sc.t === 'd'; }
+          else if (v != null && typeof v !== 'object') { text = String(v); isNum = typeof v === 'number'; }
+          else if (v && typeof v === 'object') { const res = v.result ?? v.text ?? ''; text = res instanceof Date ? res.toLocaleDateString('pt-BR') : String(res?.error ?? res); isNum = typeof res === 'number'; }
+          td.textContent = String(text);
+        }
+        const h = al.horizontal;
+        css.textAlign = h === 'centerContinuous' || h === 'center' ? 'center' : h === 'right' ? 'right' : h === 'left' ? 'left' : h === 'justify' || h === 'distributed' ? 'justify' : (isNum ? 'right' : (sc?.t === 'b' ? 'center' : 'left'));
+        css.verticalAlign = al.vertical === 'top' ? 'top' : al.vertical === 'middle' ? 'middle' : 'bottom';
+        if (al.wrapText) { css.whiteSpace = 'pre-wrap'; css.overflowWrap = 'anywhere'; }
+        if (al.indent) css.paddingLeft = (3 + al.indent * 9) + 'px';
+        if (al.textRotation === 90 || al.textRotation === 180 || al.textRotation === 'vertical') css.writingMode = 'vertical-rl';
+        tr.appendChild(td);
+      }
+      /* como no Excel, texto sem quebra invade as células vazias ao lado */
+      const tds = [...tr.cells];
+      tds.forEach((td, k) => {
+        if (td.style.whiteSpace === 'pre-wrap' || !td.textContent || td.colSpan > 1) return;
+        const nx = tds[k + 1];
+        if (!nx || !nx.textContent) td.style.overflow = 'visible';
+      });
+      tb.appendChild(tr);
+    }
+    const el = document.createElement('div');
+    el.className = 'r-xl';
+    const wrap = document.createElement('div');
+    wrap.className = 'xlw';
+    wrap.appendChild(table);
+    el.appendChild(wrap);
+    /* imagens ancoradas nas células */
+    if (imgs.length) {
+      host.appendChild(el);
+      const rowsEl = [...tb.rows], w0 = wrap.getBoundingClientRect();
+      const colX = [0]; colW.forEach(w => colX.push(colX[colX.length - 1] + w));
+      const at = (a, axis) => {
+        const n = axis === 'c' ? (a.nativeCol ?? Math.floor(a.col)) : (a.nativeRow ?? Math.floor(a.row));
+        const off = (axis === 'c' ? a.nativeColOff : a.nativeRowOff) || 0;
+        const i = n - (axis === 'c' ? rg.s.c : rg.s.r);
+        let base;
+        if (axis === 'c') base = colX[Math.max(0, Math.min(i, colX.length - 1))];
+        else { const tr = rowsEl[Math.max(0, Math.min(i, rowsEl.length - 1))]; base = tr ? tr.getBoundingClientRect().top - w0.top + (i >= rowsEl.length ? tr.offsetHeight : 0) : 0; }
+        return base + off / 9525;
+      };
+      for (const { im, tl, br, ext: ex } of imgs) {
+        const media = xw.getImage?.(im.imageId);
+        if (!media) continue;
+        const data = media.buffer ? URL.createObjectURL(new Blob([media.buffer], { type: 'image/' + (media.extension || 'png') })) : media.base64 ? (media.base64.startsWith('data:') ? media.base64 : `data:image/${media.extension || 'png'};base64,${media.base64}`) : null;
+        if (!data) continue;
+        const img = document.createElement('img');
+        img.src = data;
+        const x = at(tl, 'c'), y = at(tl, 'r');
+        let w = ex?.width, hh = ex?.height;
+        if (br) { w = at(br, 'c') - x; hh = at(br, 'r') - y; }
+        Object.assign(img.style, { position: 'absolute', left: x + 'px', top: y + 'px', width: (w || 100) + 'px', height: (hh || 60) + 'px' });
+        wrap.appendChild(img);
+      }
+      el.remove();
+    }
+    const ori = o.orient === 'auto' && xs.pageSetup?.orientation === 'landscape' ? 'l' : o.orient === 'auto' && xs.pageSetup?.orientation === 'portrait' && !xs.pageSetup?.fitToWidth ? 'auto' : o.orient;
+    await htmlToPages(doc, el, { ...o, orient: ori, margin: 36 }, p => sub?.((si + p) / sheets.length), 'tr,h3');
   }
 }
 
@@ -653,7 +969,7 @@ const CONV = 'Converter para PDF';
     accept: 'image/*', exts: IMG_EXT, opts: ['page', 'orient', 'margin', 'join'] },
   { id: 'word', name: 'Word para PDF', keys: 'docx documento',
     desc: 'Documentos .docx com texto, títulos, listas, tabelas e imagens.',
-    accept: '.docx', exts: ['docx', 'doc'], opts: ['page', 'join'] },
+    accept: '.docx', exts: ['docx', 'doc'], opts: ['join'] },
   { id: 'excel', name: 'Excel para PDF', keys: 'xlsx planilha csv',
     desc: 'Planilhas .xlsx, .xls, .ods ou .csv. Cada aba começa numa página nova.',
     accept: '.xlsx,.xls,.xlsm,.ods,.csv', exts: ['xlsx', 'xls', 'xlsm', 'ods', 'csv'], opts: ['page', 'orient', 'join'] },

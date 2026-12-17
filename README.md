@@ -8,8 +8,8 @@ Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é e
 
 **Converter para PDF**
 - Imagens (JPG, PNG, WEBP, GIF, BMP, SVG)
-- Word (.docx)
-- Excel (.xlsx, .xls, .ods, .csv)
+- Word (.docx): mantém fontes, cores, tabelas, imagens, cabeçalho e rodapé
+- Excel (.xlsx, .xls, .ods, .csv): mantém cores, fontes, bordas, mesclagens, larguras e imagens
 - PowerPoint (.pptx)
 - Power BI (capturas de tela e PDFs exportados num relatório só)
 - Vários formatos juntos
@@ -46,7 +46,9 @@ Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é e
 
 ## Limitações
 
-- Word, Excel e PowerPoint viram **imagem** em cada página do PDF: o texto não fica selecionável.
+- Word, Excel e PowerPoint viram **imagem** em cada página do PDF. Em Word e Excel há uma camada de texto invisível, então dá para pesquisar e copiar.
+- O .docx não guarda onde cada página termina: a quebra de páginas pode ser um pouco diferente da do Word.
+- No Excel, gráficos não são desenhados. Planilhas .xls, .ods e .csv saem sem formatação.
 - No PowerPoint, gráficos, SmartArt e animações não são desenhados.
 - `.doc` e `.ppt` antigos não são lidos: salve como `.docx`/`.pptx`.
 - PDF para Word/Excel/PowerPoint funciona com PDFs que têm texto. Para escaneados, passe antes no OCR.
@@ -81,4 +83,4 @@ E acesse `http://localhost:8000`.
 
 ## Bibliotecas
 
-[pdf-lib (fork @cantoo)](https://github.com/cantoo-scribe/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0), [mammoth.js](https://github.com/mwilliamson/mammoth.js) (BSD-2), [SheetJS Community Edition](https://github.com/SheetJS/sheetjs) (Apache 2.0), [JSZip](https://github.com/Stuk/jszip) (MIT/GPLv3), [html2canvas](https://github.com/niklasvh/html2canvas) (MIT), [PptxGenJS](https://github.com/gitbrent/PptxGenJS) (MIT), [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0).
+[pdf-lib (fork @cantoo)](https://github.com/cantoo-scribe/pdf-lib) (MIT), [PDF.js](https://github.com/mozilla/pdf.js) (Apache 2.0), [docx-preview](https://github.com/VolodymyrBaydalka/docxjs) (Apache 2.0), [ExcelJS](https://github.com/exceljs/exceljs) (MIT), [SheetJS Community Edition](https://github.com/SheetJS/sheetjs) (Apache 2.0), [JSZip](https://github.com/Stuk/jszip) (MIT/GPLv3), [html2canvas](https://github.com/niklasvh/html2canvas) (MIT), [PptxGenJS](https://github.com/gitbrent/PptxGenJS) (MIT), [Tesseract.js](https://github.com/naptha/tesseract.js) (Apache 2.0).

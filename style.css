@@ -287,3 +287,11 @@ body.home .ws{background:transparent;border:0;padding:0;min-height:0}
   .card{min-height:92px;padding:14px 12px;font-size:15px}
 }
 .ed-props:empty{display:none}
+.r-docx *{box-sizing:content-box}
+.r-docx section.docx{background:#fff;margin:0 0 20px}
+.r-xl{background:#fff;color:#000;color-scheme:light;font:14.67px/1.2 Calibri,Carlito,Arial,sans-serif}
+.r-xl h3{font-size:16px;margin:0 0 8px}
+.r-xl .xlw{position:relative;width:max-content}
+.r-xl table{border-collapse:collapse;table-layout:fixed;width:max-content}
+.r-xl td{padding:1px 3px;white-space:nowrap;overflow:hidden;box-sizing:border-box;line-height:1.2}
+.r-xl table.grid td{outline:1px solid #d4d4d4;outline-offset:-1px}
