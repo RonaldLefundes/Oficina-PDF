@@ -300,3 +300,37 @@ body.home .ws{background:transparent;border:0;padding:0;min-height:0}
 .r-docx{font:10pt/normal "Times New Roman",Tinos,"Liberation Serif",serif;color:#000;color-scheme:light;text-align:left;letter-spacing:normal;word-spacing:normal}
 .r-docx div[style*="height: 0px"]{vertical-align:top}
 .r-docx p{hyphens:manual!important}
+
+/* Traduzir PDF */
+.tr-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 10px;margin:18px 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--soft);position:sticky;top:0;z-index:3}
+.tr-file{display:flex;gap:10px;align-items:baseline;flex:1 1 220px;min-width:0}
+.tr-file b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tr-file span{color:var(--muted);font-size:14px;flex:none}
+.tr-lang{display:flex;align-items:center;gap:8px;font-weight:500;font-size:15px}
+.tr-lang select{min-height:44px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.tr-bar .chk{padding-top:0;align-items:center;align-self:center}
+.tr-bar .chk input{margin:0}
+.tr-stage{background:var(--soft);border-radius:10px;padding:12px;display:grid;justify-items:center;gap:14px;min-height:300px}
+.tr-page{position:relative;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);overflow:hidden}
+.tr-page>canvas{position:absolute;inset:0;width:100%;height:100%}
+.tr-page .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;text-align:initial;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;z-index:2;caret-color:CanvasText}
+.tr-page .textLayer span,.tr-page .textLayer br{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}
+.tr-page .textLayer ::selection{background:rgba(30,110,230,.3)}
+.tr-page .textLayer .endOfContent{display:block;position:absolute;inset:100% 0 0;z-index:-1;cursor:default;user-select:none}
+.tr-tip{position:fixed;z-index:60;max-width:min(380px,calc(100vw - 16px));min-width:140px;padding:9px 12px;background:#1c2733;color:#fff;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+.tr-tip[hidden],.tr-tip [hidden]{display:none!important}
+.tr-src{font-size:11px;color:#9fb0c0;margin-bottom:3px}
+.tr-main{font-size:15px;font-weight:600;white-space:pre-wrap;overflow-wrap:anywhere}
+.tr-tip.long .tr-main{font-size:14px;font-weight:400}
+.tr-sent{margin-top:6px;font-size:13px;color:#c9d4de;font-style:italic}
+.tr-sent mark{background:rgba(116,192,252,.25);color:#fff;font-style:normal;border-radius:3px;padding:0 2px}
+.tr-dict{margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15);font-size:12px;color:#d0dae4}
+.tr-dict .tr-dl{color:#9fb0c0;margin-bottom:2px}
+.tr-dict b{color:#74c0fc;font-weight:600}
+.tr-dict .hit{color:#fff;text-decoration:underline;text-decoration-color:#74c0fc}
+.tr-act{display:flex;justify-content:flex-end;gap:6px;margin-top:7px}
+.tr-act button{border:0;cursor:pointer;font-size:13px;color:#fff;min-height:32px;min-width:32px;padding:4px 10px;border-radius:6px;background:rgba(255,255,255,.14)}
+.tr-act button:hover{background:rgba(255,255,255,.28)}
+.tr-tip.hover .tr-act{display:none}
+@media (pointer:coarse){.tr-act button{min-height:44px;min-width:44px}}
+@media (hover:none){.tr-bar .chk{display:none}}

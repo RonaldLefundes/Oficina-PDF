@@ -35,7 +35,7 @@ function need(...names) {
 }
 
 /* ---------- registro de ferramentas ---------- */
-const GROUPS = ['Converter para PDF', 'Converter de PDF', 'Organizar', 'Editar e assinar', 'Segurança', 'Otimizar'];
+const GROUPS = ['Converter para PDF', 'Converter de PDF', 'Traduzir', 'Organizar', 'Editar e assinar', 'Segurança', 'Otimizar'];
 const TOOLS = [], HANDLERS = {};
 const OPTS = {
   page: { label: 'Tamanho da página', choices: [['a4', 'A4'], ['letter', 'Carta'], ['fit', 'Igual à imagem']] },
@@ -69,6 +69,7 @@ const ICON = {
   dividir: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/>', girar: '<path d="M21 12a9 9 0 11-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   recortar: '<path d="M6 2v16h16"/><path d="M2 6h16v16"/>', editar: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', assinar: '<path d="M3 17c3-6 5-9 7-9s-1 8 1 8 3-5 5-5 1 4 3 4h2"/><path d="M3 21h18"/>',
   formulario: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/>', 'marca-dagua': '<path d="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z"/>', numerar: '<path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/>',
+  traduzir: '<path d="M4 5h8M8 3v2M5.5 5c.8 3 2.8 5.3 5.5 6.5M10.5 5c-.8 3-3 5.7-6.5 7"/><path d="M13 21l4-9 4 9M14.5 17.5h5"/>',
   proteger: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>', desbloquear: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 017.7-1.5"/>',
   comprimir: '<path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7"/>', ocr: '<path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3"/><path d="M8 9h8M8 12h8M8 15h5"/>', metadados: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
 };

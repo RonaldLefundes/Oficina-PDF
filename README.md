@@ -1,6 +1,6 @@
 # Oficina PDF
 
-Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é enviado para servidor.
+Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é enviado para servidor (só a ferramenta Traduzir manda as frases traduzidas ao Google Tradutor).
 
 **Site:** https://ronaldlefundes.github.io/Oficina-PDF/
 
@@ -20,6 +20,9 @@ Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é e
 - PDF para PowerPoint
 - PDF para imagens (JPG/PNG, até 300 dpi)
 - PDF para texto
+
+**Traduzir**
+- Traduzir PDF: leitor com o mecanismo do TraduzAi. Pare o mouse sobre uma palavra, toque nela ou selecione um trecho: a tradução leva em conta a frase inteira ("bank" vira *margem* em "the bank of the river" e *banco* em "went to the bank"), com a frase traduzida e os outros sentidos da palavra
 
 **Organizar**
 - Juntar PDFs
@@ -53,6 +56,7 @@ Conversor e editor de PDF que roda **inteiro no navegador**. Nenhum arquivo é e
 - `.doc` e `.ppt` antigos não são lidos: salve como `.docx`/`.pptx`.
 - PDF para Word/Excel/PowerPoint funciona com PDFs que têm texto. Para escaneados, passe antes no OCR.
 - O OCR baixa ~5 MB na primeira vez e é mais lento em PDFs grandes.
+- A tradução usa o endpoint gratuito e não oficial do Google Tradutor, que pode limitar muitos pedidos seguidos; nesse caso tenta o MyMemory e, dentro do claude.ai, o Claude.
 
 ## Publicar no GitHub Pages
 
